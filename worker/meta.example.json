@@ -1,0 +1,1 @@
+{"main_module":"worker.js","compatibility_date":"2026-11-26","keep_bindings":["secret_text","secret_key","kv_namespace","ai","plain_text","durable_object_namespace","json"]}

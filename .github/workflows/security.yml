@@ -1,0 +1,32 @@
+name: security
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Syntax check JS
+        run: |
+          set +e; bad=0
+          for f in worker/*.js; do node --input-type=module --check < "$f" || { echo "SYNTAX FAIL $f"; bad=1; }; done
+          echo "syntax_fail=$bad"
+      - name: Secret scan, full history (gitleaks)
+        run: |
+          curl -sL https://github.com/gitleaks/gitleaks/releases/download/v8.18.4/gitleaks_8.18.4_linux_x64.tar.gz | tar xz gitleaks
+          ./gitleaks detect --source . --log-opts="--all" --redact --no-banner --exit-code 0 -v | tail -80
+          echo "commits scanned: $(git rev-list --all | wc -l)"
+      - name: Static analysis (semgrep)
+        run: |
+          pip install -q semgrep
+          semgrep --config p/javascript --config p/secrets --quiet --metrics=off . | tail -120 || true
+      - name: Commit author emails
+        run: git log --all --format="%an <%ae>" | sort -u
+      - name: Custom sensitive-pattern grep, full history
+        run: |
+          git log --all -p | grep -nEi "ghp_|AKIA|AIza|BEGIN (RSA|PRIVATE)|ks-pass pass:[^ ]|storepass [^ <]|farloko19@|\.onrender\.com|Bearer [A-Za-z0-9]{20,}" | cut -c1-200 | head -40 || true
